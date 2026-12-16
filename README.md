@@ -17,7 +17,7 @@ Every successful refresh appends the cheapest price to `~/.local/share/p2p-usdt-
 
 The script (Ubuntu/Debian, needs `sudo` only if packages are missing):
 
-1. installs `python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-ayatanaappindicator3-0.1`, `gnome-shell-extension-appindicator` if absent;
+1. installs `python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-ayatanaappindicator3-0.1` if absent;
 2. enables the AppIndicator GNOME extension (if it was just installed, log out/in once and re-run);
 3. writes `~/.config/autostart/p2p-tray.desktop` pointing at this folder (5 s delay);
 4. (re)starts the app.

@@ -7,7 +7,7 @@ BIN_NAME=p2p-usdt-wise
 BIN="${XDG_BIN_HOME:-$HOME/.local/bin}/$BIN_NAME"
 # Same file name as the Python variant's autostart, so only one of them starts on login.
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/p2p-tray.desktop"
-RUNTIME_PKGS=(libgtk-3-0 libayatana-appindicator3-1 gnome-shell-extension-appindicator)
+RUNTIME_PKGS=(libgtk-3-0 libayatana-appindicator3-1)
 
 stop_app() { pkill -x "$BIN_NAME" || true; }
 

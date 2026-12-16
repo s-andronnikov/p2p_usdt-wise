@@ -5,7 +5,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$DIR/p2p_tray.py"
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/p2p-tray.desktop"
-PKGS=(python3 python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 gnome-shell-extension-appindicator)
+PKGS=(python3 python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1)
 
 if [[ "${1:-}" == "--uninstall" ]]; then
     pkill -f "python3 .*p2p_tray.py" || true

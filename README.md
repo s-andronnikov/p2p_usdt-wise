@@ -24,6 +24,21 @@ The script (Ubuntu/Debian, needs `sudo` only if packages are missing):
 
 Options: `--no-start` (don't launch now), `--uninstall` (stop app, remove autostart; history and settings are kept). Re-run `./install.sh` after moving the folder.
 
+## Rust variant
+
+`rust/` is a native port with the same behaviour (menu, filters/env vars, history window) and the **same files**: `settings.json` and `history.csv` are shared with the Python version, so you can switch back and forth without losing history. Run only one at a time.
+
+    cd rust
+    ./build.sh      # apt build deps if missing + cargo build --release --locked
+    ./install.sh    # runtime deps, build, install to ~/.local/bin/p2p-usdt-wise, autostart, start
+
+- `build.sh` needs `build-essential pkg-config libgtk-3-dev libayatana-appindicator3-dev` (installed via `apt` if missing) and a Rust toolchain ([rustup](https://rustup.rs)). Output: `rust/target/release/p2p-usdt-wise` (~2.5 MB, stripped, LTO).
+- `install.sh` writes the same `~/.config/autostart/p2p-tray.desktop` as the Python installer (so autostart points at whichever you installed last), stops a running Python/Rust instance first, and starts the new binary. `--no-start` skips launching; `--uninstall` removes the binary and autostart (history/settings kept).
+- The tray icon is generated to `~/.cache/p2p-usdt-wise/icon.png`.
+- Tests: `cd rust && cargo test` (CSV, money formatting, date parsing). `RENDER_OUT=/tmp/h.png cargo test -- --ignored` renders the history window to a PNG (needs a display).
+- Releases: pushing a tag `vX.Y.Z` (must equal `rust/Cargo.toml` version) runs `.github/workflows/release.yml` on the `ubuntu-26.04` runner: tests, release build, and a GitHub Release with `p2p-usdt-wise-vX.Y.Z-ubuntu-26.04-x86_64.tar.gz` + `.sha256`. Cut one with: bump `version` in `rust/Cargo.toml`, commit, `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+- Libraries: `gtk` 0.15 + `libayatana-appindicator` 0.2 (GTK3 bindings), `ureq` (HTTP, rustls), `chrono`, `serde_json`. The libayatana C library prints a deprecation warning to stderr; harmless.
+
 ## Requirements
 
 - Python 3 with `gi` (PyGObject), GTK 3 and `AyatanaAppIndicator3` (`gir1.2-ayatanaappindicator3-0.1`)

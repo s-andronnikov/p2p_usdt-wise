@@ -1,0 +1,75 @@
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag must match Cargo.toml version
+        run: |
+          cargo_ver=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
+          if [[ "v$cargo_ver" != "$GITHUB_REF_NAME" ]]; then
+            echo "Tag $GITHUB_REF_NAME != rust/Cargo.toml version v$cargo_ver" >&2
+            exit 1
+          fi
+
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libayatana-appindicator3-dev
+
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+
+      - name: Test
+        run: cargo test --locked --release
+        working-directory: rust
+
+      - name: Build
+        run: cargo build --locked --release
+        working-directory: rust
+
+      - name: Package
+        run: |
+          name="p2p-usdt-wise-${GITHUB_REF_NAME}-ubuntu-26.04-x86_64"
+          mkdir -p "dist/$name"
+          cp rust/target/release/p2p-usdt-wise LICENSE README.md "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          echo "ASSET=dist/$name.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Prebuilt for **Ubuntu 26.04 x86_64** (GNOME with the AppIndicator extension).
+
+          ```
+          sudo apt install libgtk-3-0 libayatana-appindicator3-1 gnome-shell-extension-appindicator
+          tar xzf p2p-usdt-wise-*.tar.gz
+          install -Dm755 p2p-usdt-wise-*/p2p-usdt-wise ~/.local/bin/p2p-usdt-wise
+          p2p-usdt-wise
+          ```
+
+          Autostart and settings: see the Rust variant section of the README (`rust/install.sh` builds from source and sets up autostart).
+          NOTES
+          gh release create "$GITHUB_REF_NAME" "$ASSET" "$ASSET.sha256" \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

@@ -9,7 +9,12 @@ BIN="${XDG_BIN_HOME:-$HOME/.local/bin}/$BIN_NAME"
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/p2p-tray.desktop"
 RUNTIME_PKGS=(libgtk-3-0 libayatana-appindicator3-1)
 
-stop_app() { pkill -x "$BIN_NAME" || true; }
+stop_app() {
+    pkill -x "$BIN_NAME" || true
+    # The app refuses to start while the old process still holds its lock.
+    for _ in $(seq 50); do pgrep -x "$BIN_NAME" >/dev/null || return 0; sleep 0.1; done
+    pkill -9 -x "$BIN_NAME" || true
+}
 
 if [[ "${1:-}" == "--uninstall" ]]; then
     stop_app
@@ -31,7 +36,13 @@ if command -v apt-get >/dev/null; then
     fi
 fi
 
-"$DIR/build.sh"
+# Release tarball ships the binary next to this script; from the repo, build it.
+if [[ -x "$DIR/$BIN_NAME" ]]; then
+    SRC="$DIR/$BIN_NAME"
+else
+    "$DIR/build.sh"
+    SRC="$DIR/target/release/$BIN_NAME"
+fi
 
 if command -v gnome-extensions >/dev/null; then
     ext=$(gnome-extensions list 2>/dev/null | grep -m1 -i appindicator || true)
@@ -46,7 +57,7 @@ mkdir -p "$(dirname "$BIN")" "$(dirname "$AUTOSTART")"
 stop_app
 # Python variant would double the tray icon.
 pkill -f "python3 .*p2p_tray.py" || true
-install -m 755 "$DIR/target/release/$BIN_NAME" "$BIN"
+install -m 755 "$SRC" "$BIN"
 echo "Installed: $BIN"
 
 cat > "$AUTOSTART" <<EOT

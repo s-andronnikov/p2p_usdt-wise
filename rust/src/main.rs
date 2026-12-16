@@ -66,6 +66,33 @@ fn icon_path() -> PathBuf {
     xdg("XDG_CACHE_HOME", ".cache").join("p2p-usdt-wise").join("icon.png")
 }
 
+/// Held for the whole process lifetime; the OS releases it on exit, even on a crash.
+/// Returns None when another instance already holds it.
+fn single_instance_lock() -> Option<fs::File> {
+    let dir = env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| xdg("XDG_CACHE_HOME", ".cache").join("p2p-usdt-wise"));
+    let _ = fs::create_dir_all(&dir);
+    let path = dir.join("p2p-usdt-wise.lock");
+    let file = match fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path) {
+        Ok(f) => f,
+        // Can't create the lock file: run anyway rather than refuse to start.
+        Err(e) => {
+            eprintln!("p2p-usdt-wise: cannot open {}: {e}; skipping single-instance check", path.display());
+            return Some(fs::File::open("/dev/null").expect("/dev/null"));
+        }
+    };
+    match file.try_lock() {
+        Ok(()) => Some(file),
+        Err(fs::TryLockError::WouldBlock) => None,
+        Err(fs::TryLockError::Error(e)) => {
+            eprintln!("p2p-usdt-wise: cannot lock {}: {e}; skipping single-instance check", path.display());
+            Some(file)
+        }
+    }
+}
+
 fn load_interval() -> u32 {
     fs::read_to_string(settings_path())
         .ok()
@@ -691,6 +718,10 @@ impl App {
 }
 
 fn main() {
+    let Some(_lock) = single_instance_lock() else {
+        eprintln!("p2p-usdt-wise is already running");
+        return;
+    };
     gtk::init().expect("failed to initialise GTK");
     let icon = icon_path();
     make_icon(&icon);

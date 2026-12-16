@@ -50,7 +50,7 @@ jobs:
         run: |
           name="p2p-usdt-wise-${GITHUB_REF_NAME}-ubuntu-26.04-x86_64"
           mkdir -p "dist/$name"
-          cp rust/target/release/p2p-usdt-wise LICENSE README.md "dist/$name/"
+          cp rust/target/release/p2p-usdt-wise rust/install.sh LICENSE README.md "dist/$name/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
           echo "ASSET=dist/$name.tar.gz" >> "$GITHUB_ENV"
@@ -63,13 +63,12 @@ jobs:
           Prebuilt for **Ubuntu 26.04 x86_64** (GNOME with the AppIndicator extension).
 
           ```
-          sudo apt install libgtk-3-0 libayatana-appindicator3-1
           tar xzf p2p-usdt-wise-*.tar.gz
-          install -Dm755 p2p-usdt-wise-*/p2p-usdt-wise ~/.local/bin/p2p-usdt-wise
-          p2p-usdt-wise
+          cd p2p-usdt-wise-*/
+          ./install.sh
           ```
 
-          Autostart and settings: see the Rust variant section of the README (`rust/install.sh` builds from source and sets up autostart).
+          `install.sh` installs runtime packages if missing (`libgtk-3-0`, `libayatana-appindicator3-1`, via sudo), copies the binary to `~/.local/bin/p2p-usdt-wise`, adds autostart on login (`~/.config/autostart/p2p-tray.desktop`) and starts the app. `--no-start` skips launching; `--uninstall` removes the binary and autostart (history/settings kept).
           NOTES
           gh release create "$GITHUB_REF_NAME" "$ASSET" "$ASSET.sha256" \
             --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

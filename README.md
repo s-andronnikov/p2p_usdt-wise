@@ -40,6 +40,15 @@ Options: `--no-start` (don't launch now), `--uninstall` (stop app, remove autost
 - Releases: pushing a tag `vX.Y.Z` (must equal `rust/Cargo.toml` version) runs `.github/workflows/release.yml` on the `ubuntu-26.04` runner: tests, release build, and a GitHub Release with `p2p-usdt-wise-vX.Y.Z-ubuntu-26.04-x86_64.tar.gz` + `.sha256`. The tarball contains the binary and `install.sh`; run `./install.sh` from the unpacked folder to install the prebuilt binary with autostart (no Rust toolchain needed). Cut one with: bump `version` in `rust/Cargo.toml`, commit, `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 - Libraries: `gtk` 0.15 + `libayatana-appindicator` 0.2 (GTK3 bindings), `ureq` (HTTP, rustls), `chrono`, `serde_json`. The libayatana C library prints a deprecation warning to stderr; harmless.
 
+## Android
+
+`android/` is a plain-Java Android app (no AndroidX, minSdk 31, target 34): a home-screen widget showing only the current price (`$1.014`, red when below the threshold, grey when data is >15 min old) plus a notification when the cheapest offer drops below **1.010** (editable in the app; fires once per dip, re-arms when the price goes back above). Same Binance query as the desktop app (`USD`, `Wise`, `UA`).
+
+- A foreground service (`specialUse`, silent min-priority notification that also shows the price) polls every 5 min via `AlarmManager.setAndAllowWhileIdle`; in deep Doze the alarm can slip. Restarts after boot/app update. Exempting the app from battery optimization makes it steadier.
+- Build runs only on GitHub Actions (`.github/workflows/android.yml`): manual run (Actions → android → Run workflow) uploads the APK as an artifact; pushing tag `android-vX.Y.Z` (must equal `versionName` in `android/app/build.gradle`) also publishes a GitHub Release with the APK + `.sha256`.
+- Install: open the APK (allow unknown sources), launch the app once (notification permission, starts the service), then add the **USDT Wise** widget.
+- The APK is signed with `android/app/sideload.keystore` (password `android`, committed on purpose: it only gives a stable signature so updates install over each other; it is not a trust anchor).
+
 ## Requirements
 
 - Python 3 with `gi` (PyGObject), GTK 3 and `AyatanaAppIndicator3` (`gir1.2-ayatanaappindicator3-0.1`)

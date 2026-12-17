@@ -1,0 +1,67 @@
+name: android
+
+on:
+  push:
+    tags: ["android-v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag must match versionName
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          ver=$(sed -n "s/^ *versionName '\(.*\)'/\1/p" android/app/build.gradle | head -1)
+          if [[ "android-v$ver" != "$GITHUB_REF_NAME" ]]; then
+            echo "Tag $GITHUB_REF_NAME != android/app/build.gradle versionName android-v$ver" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build
+        run: gradle --no-daemon assembleRelease
+        working-directory: android
+
+      - name: Name APK
+        run: |
+          ver=$(sed -n "s/^ *versionName '\(.*\)'/\1/p" android/app/build.gradle | head -1)
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/p2p-usdt-wise-android-v$ver.apk"
+          (cd dist && sha256sum *.apk > "p2p-usdt-wise-android-v$ver.apk.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/*
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Android 12+ (built for Android 14) home-screen widget: cheapest Binance P2P USDT offer via Wise, refreshed every 5 min, plus an alert notification when it drops below the threshold (default 1.010, editable in the app).
+
+          Install: download the `.apk`, open it, allow "install unknown apps". Open the app once (grants notification permission and starts the background service), then long-press the home screen → Widgets → **USDT Wise**.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Android ${GITHUB_REF_NAME#android-}" --notes-file notes.md --verify-tag
